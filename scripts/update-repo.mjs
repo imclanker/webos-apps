@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 /**
  * Regenerates repo.json from the latest release manifests of all tracked apps.
- * Each app entry in apps-list.json points to an app repo; this script fetches
- * the latest release manifest from each and builds the catalog.
  */
-import { writeFileSync, readFileSync, existsSync } from 'fs'
+import { writeFileSync, readFileSync, existsSync, readdirSync, unlinkSync } from 'fs'
 import { execSync } from 'child_process'
+import { join } from 'path'
 
 interface AppEntry {
   id: string
@@ -16,6 +15,9 @@ interface AppEntry {
 }
 
 const apps: AppEntry[] = JSON.parse(readFileSync('apps-list.json', 'utf-8'))
+
+const TMP = '/tmp/webos-catalog'
+execSync(`mkdir -p ${TMP}`)
 
 interface Manifest {
   id: string
@@ -32,30 +34,24 @@ interface Manifest {
 }
 
 const packages = apps.map((app) => {
-  const manifestPath = `/tmp/${app.id}.manifest.json`
+  // Download the manifest from the latest release
   execSync(
-    `gh release download latest --repo ${app.repo} --pattern "${app.id}.manifest.json" --dir /tmp --clobber 2>/dev/null || true`,
+    `gh release download latest --repo ${app.repo} --pattern "${app.id}.manifest.json" --dir ${TMP} --clobber`,
     { stdio: 'pipe' },
   )
-  let manifest: Manifest
-  if (existsSync(manifestPath)) {
-    manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'))
-  } else {
-    // Fall back to fetching via gh api
-    const tag = execSync(`gh api repos/${app.repo}/releases/latest --jq '.tag_name'`).toString().trim()
-    const assetId = execSync(
-      `gh api repos/${app.repo}/releases/tags/${tag} --jq '.assets[] | select(.name == "${app.id}.manifest.json") | .id'`,
-    ).toString().trim()
-    const content = execSync(
-      `gh api repos/${app.repo}/releases/assets/${assetId} -H 'Accept: application/octet-stream'`,
-    ).toString()
-    manifest = JSON.parse(content)
+  const manifestFile = join(TMP, `${app.id}.manifest.json`)
+  if (!existsSync(manifestFile)) {
+    throw new Error(`No manifest found for ${app.id} in ${app.repo} latest release`)
   }
+  const manifest: Manifest = JSON.parse(readFileSync(manifestFile, 'utf-8'))
 
-  // Make ipkUrl absolute so Homebrew Channel can resolve it directly
+  // Get the release tag to build an absolute ipkUrl
   const tag = execSync(`gh api repos/${app.repo}/releases/latest --jq '.tag_name'`).toString().trim()
   const ipkFileName = `${app.id}_${manifest.version}_all.ipk`
   const absoluteIpkUrl = `https://github.com/${app.repo}/releases/download/${tag}/${ipkFileName}`
+
+  // Clean up
+  unlinkSync(manifestFile)
 
   return {
     id: app.id,
@@ -81,3 +77,6 @@ const repo = {
 
 writeFileSync('repo.json', JSON.stringify(repo, null, 2) + '\n')
 console.log(`Generated repo.json with ${packages.length} package(s)`)
+for (const p of packages) {
+  console.log(`  ${p.id} v${p.manifest.version}`)
+}
