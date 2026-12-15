@@ -1,0 +1,41 @@
+name: Update catalog
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    name: Regenerate repo.json
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Regenerate repo.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/update-repo.mjs
+
+      - name: Commit if changed
+        run: |
+          if ! git diff --quiet repo.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add repo.json
+            git commit -m "chore: update repo.json from latest app releases"
+            git push
+          else
+            echo "repo.json unchanged"
+          fi

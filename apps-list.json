@@ -1,0 +1,9 @@
+[
+  {
+    "id": "video.typetype.tv.webos",
+    "repo": "imclanker/typetype-webos",
+    "title": "TypeType TV",
+    "shortDescription": "webOS TV client for TypeType, a self-hosted video platform. Browse, search, and watch videos from your TypeType instance on your LG TV.",
+    "iconUri": "https://raw.githubusercontent.com/imclanker/typetype-webos/main/icon-256.png"
+  }
+]
