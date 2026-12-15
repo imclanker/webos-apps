@@ -2,55 +2,30 @@
 /**
  * Regenerates repo.json from the latest release manifests of all tracked apps.
  */
-import { writeFileSync, readFileSync, existsSync, readdirSync, unlinkSync } from 'fs'
+import { writeFileSync, readFileSync, existsSync, unlinkSync } from 'fs'
 import { execSync } from 'child_process'
 import { join } from 'path'
 
-interface AppEntry {
-  id: string
-  repo: string
-  title: string
-  shortDescription: string
-  iconUri: string
-}
-
-const apps: AppEntry[] = JSON.parse(readFileSync('apps-list.json', 'utf-8'))
+const apps = JSON.parse(readFileSync('apps-list.json', 'utf-8'))
 
 const TMP = '/tmp/webos-catalog'
 execSync(`mkdir -p ${TMP}`)
 
-interface Manifest {
-  id: string
-  version: string
-  type: string
-  title: string
-  appDescription: string
-  iconUri: string
-  sourceUrl: string
-  rootRequired: boolean
-  ipkUrl: string
-  ipkHash: { sha256: string }
-  ipkSize: number
-}
-
 const packages = apps.map((app) => {
-  // Download the manifest from the latest release
+  const tag = execSync(`gh api repos/${app.repo}/releases/latest --jq '.tag_name'`).toString().trim()
   execSync(
-    `gh release download latest --repo ${app.repo} --pattern "${app.id}.manifest.json" --dir ${TMP} --clobber`,
+    `gh release download "${tag}" --repo ${app.repo} --pattern "${app.id}.manifest.json" --dir ${TMP} --clobber`,
     { stdio: 'pipe' },
   )
   const manifestFile = join(TMP, `${app.id}.manifest.json`)
   if (!existsSync(manifestFile)) {
-    throw new Error(`No manifest found for ${app.id} in ${app.repo} latest release`)
+    throw new Error(`No manifest found for ${app.id} in ${app.repo} release ${tag}`)
   }
-  const manifest: Manifest = JSON.parse(readFileSync(manifestFile, 'utf-8'))
+  const manifest = JSON.parse(readFileSync(manifestFile, 'utf-8'))
 
-  // Get the release tag to build an absolute ipkUrl
-  const tag = execSync(`gh api repos/${app.repo}/releases/latest --jq '.tag_name'`).toString().trim()
   const ipkFileName = `${app.id}_${manifest.version}_all.ipk`
   const absoluteIpkUrl = `https://github.com/${app.repo}/releases/download/${tag}/${ipkFileName}`
 
-  // Clean up
   unlinkSync(manifestFile)
 
   return {
