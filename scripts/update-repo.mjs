@@ -46,9 +46,13 @@ function resolveApp(app) {
       }
     }
   } catch {
-    // 3) fallback: release/ payload committed in the app repo
+    // 3) fallback: release/ payload committed in the app repo. Fetch the manifest
+    // via the GitHub API (authoritative, not CDN-cached like raw.githubusercontent.com).
+    const b64 = execSync(
+      `gh api repos/${app.repo}/contents/release/${app.id}.manifest.json --jq '.content'`,
+    ).toString().replace(/\n/g, '')
+    const manifest = JSON.parse(Buffer.from(b64, 'base64').toString('utf-8'))
     const rawBase = `https://raw.githubusercontent.com/${app.repo}/main/release`
-    const manifest = JSON.parse(execSync(`curl -fsSL "${rawBase}/${app.id}.manifest.json"`).toString())
     return {
       manifest,
       ipkUrl: `${rawBase}/${app.id}_${manifest.version}_all.ipk`,
