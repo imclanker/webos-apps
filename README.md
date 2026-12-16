@@ -11,3 +11,4 @@ https://raw.githubusercontent.com/imclanker/webos-apps/main/repo.json
 | App | Repo | Description |
 |---|---|---|
 | TypeType TV | [typetype-webos](https://github.com/imclanker/typetype-webos) | webOS TV client for TypeType, a self-hosted video platform |
+| Frigate | [frigate-webos](https://github.com/imclanker/frigate-webos) | webOS TV client for Frigate NVR: live cameras, events, recordings |
