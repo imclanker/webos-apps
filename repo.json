@@ -13,18 +13,18 @@
       "iconUri": "https://raw.githubusercontent.com/imclanker/typetype-webos/main/icon-256.png",
       "manifest": {
         "id": "video.typetype.tv.webos",
-        "version": "0.10.8",
+        "version": "0.10.9",
         "type": "web",
         "title": "TypeType TV",
         "appDescription": "webOS TV client for TypeType, a self-hosted video platform. Browse, search, and watch videos from your TypeType instance on your LG TV.",
         "iconUri": "https://raw.githubusercontent.com/imclanker/typetype-webos/main/icon-256.png",
         "sourceUrl": "https://github.com/imclanker/typetype-webos",
         "rootRequired": false,
-        "ipkUrl": "https://github.com/imclanker/typetype-webos/releases/download/v0.10.8/video.typetype.tv.webos_0.10.8_all.ipk",
+        "ipkUrl": "https://github.com/imclanker/typetype-webos/releases/download/v0.10.9/video.typetype.tv.webos_0.10.9_all.ipk",
         "ipkHash": {
-          "sha256": "646b7079f4ca1f8e819385ac9e2843661131e2b578ee3fab8587036d010dd5f9"
+          "sha256": "d0d8fdc65999750af77cdc7ffb45caeb18d40f4becd79b3254de67365f7c3722"
         },
-        "ipkSize": 288884
+        "ipkSize": 289016
       }
     },
     {
