@@ -1,6 +1,14 @@
 #!/usr/bin/env node
 /**
- * Regenerates repo.json from the latest release manifests of all tracked apps.
+ * Regenerates repo.json from the newest available manifest of every tracked app.
+ *
+ * Resolution order per app:
+ *   1. the app repo's latest GitHub release manifest asset (<id>.manifest.json),
+ *      with ipkUrl rewritten to the absolute release-download URL;
+ *   2. the release's latest/download manifest URL directly (asset attached under
+ *      a different name pattern);
+ *   3. the fallback payload committed under release/ in the app repo (for apps
+ *      published without a GitHub release).
  */
 import { writeFileSync, readFileSync, existsSync, unlinkSync } from 'fs'
 import { execSync } from 'child_process'
@@ -11,34 +19,45 @@ const apps = JSON.parse(readFileSync('apps-list.json', 'utf-8'))
 const TMP = '/tmp/webos-catalog'
 execSync(`mkdir -p ${TMP}`)
 
-const packages = apps.map((app) => {
-  let manifest
-  let ipkFileName
-  let absoluteIpkUrl
+function resolveApp(app) {
+  // 1) latest GitHub release
   try {
     const tag = execSync(`gh api repos/${app.repo}/releases/latest --jq '.tag_name'`).toString().trim()
-    execSync(
-      `gh release download "${tag}" --repo ${app.repo} --pattern "${app.id}.manifest.json" --dir ${TMP} --clobber`,
-      { stdio: 'pipe' },
-    )
-    const manifestFile = join(TMP, `${app.id}.manifest.json`)
-    if (!existsSync(manifestFile)) {
-      throw new Error(`No manifest found for ${app.id} in ${app.repo} release ${tag}`)
+    try {
+      execSync(
+        `gh release download "${tag}" --repo ${app.repo} --pattern "${app.id}.manifest.json" --dir ${TMP} --clobber`,
+        { stdio: 'pipe' },
+      )
+      const manifestFile = join(TMP, `${app.id}.manifest.json`)
+      if (!existsSync(manifestFile)) throw new Error('manifest asset missing')
+      const manifest = JSON.parse(readFileSync(manifestFile, 'utf-8'))
+      unlinkSync(manifestFile)
+      return {
+        manifest,
+        ipkUrl: `https://github.com/${app.repo}/releases/download/${tag}/${app.id}_${manifest.version}_all.ipk`,
+      }
+    } catch {
+      // 2) latest/download direct URL
+      const url = `https://github.com/${app.repo}/releases/latest/download/${app.id}.manifest.json`
+      const manifest = JSON.parse(execSync(`curl -fsSL "${url}"`).toString())
+      return {
+        manifest,
+        ipkUrl: `https://github.com/${app.repo}/releases/latest/download/${app.id}_${manifest.version}_all.ipk`,
+      }
     }
-    manifest = JSON.parse(readFileSync(manifestFile, 'utf-8'))
-    ipkFileName = `${app.id}_${manifest.version}_all.ipk`
-    absoluteIpkUrl = `https://github.com/${app.repo}/releases/download/${tag}/${ipkFileName}`
-    unlinkSync(manifestFile)
-  } catch (e) {
-    // No GitHub release (or no manifest asset): fall back to the payload
-    // committed under release/ in the app repo.
+  } catch {
+    // 3) fallback: release/ payload committed in the app repo
     const rawBase = `https://raw.githubusercontent.com/${app.repo}/main/release`
-    const manifestUrl = `${rawBase}/${app.id}.manifest.json`
-    manifest = JSON.parse(execSync(`curl -fsSL "${manifestUrl}"`).toString())
-    ipkFileName = `${app.id}_${manifest.version}_all.ipk`
-    absoluteIpkUrl = `${rawBase}/${ipkFileName}`
+    const manifest = JSON.parse(execSync(`curl -fsSL "${rawBase}/${app.id}.manifest.json"`).toString())
+    return {
+      manifest,
+      ipkUrl: `${rawBase}/${app.id}_${manifest.version}_all.ipk`,
+    }
   }
+}
 
+const packages = apps.map((app) => {
+  const { manifest, ipkUrl } = resolveApp(app)
   return {
     id: app.id,
     title: app.title,
@@ -46,7 +65,7 @@ const packages = apps.map((app) => {
     iconUri: app.iconUri,
     manifest: {
       ...manifest,
-      ipkUrl: absoluteIpkUrl,
+      ipkUrl,
     },
   }
 })
@@ -64,5 +83,5 @@ const repo = {
 writeFileSync('repo.json', JSON.stringify(repo, null, 2) + '\n')
 console.log(`Generated repo.json with ${packages.length} package(s)`)
 for (const p of packages) {
-  console.log(`  ${p.id} v${p.manifest.version}`)
+  console.log(`  ${p.id} v${p.manifest.version} -> ${p.manifest.ipkUrl}`)
 }
