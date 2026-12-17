@@ -60,8 +60,19 @@ function resolveApp(app) {
   }
 }
 
+function ipkSizeOf(url) {
+  try {
+    const out = execSync(`curl -sIL "${url}" | grep -i '^content-length:' | tail -1 | tr -d '\\r' | awk '{print $2}'`).toString().trim()
+    const n = parseInt(out, 10)
+    return Number.isFinite(n) && n > 0 ? n : undefined
+  } catch {
+    return undefined
+  }
+}
+
 const packages = apps.map((app) => {
   const { manifest, ipkUrl } = resolveApp(app)
+  const ipkSize = manifest.ipkSize || ipkSizeOf(ipkUrl)
   return {
     id: app.id,
     title: app.title,
@@ -70,6 +81,7 @@ const packages = apps.map((app) => {
     manifest: {
       ...manifest,
       ipkUrl,
+      ...(ipkSize ? { ipkSize } : {}),
     },
   }
 })
